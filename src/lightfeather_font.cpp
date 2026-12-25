@@ -83,7 +83,7 @@ struct DWriteState {
     float descentRatio = 0.25f;
     float lineGapRatio = 0.0f;
 
-    DWriteState() {
+    explicit DWriteState(const wchar_t* familyName) {
         const HRESULT hr = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
                                                reinterpret_cast<IUnknown**>(&factory));
         if (FAILED(hr) || !factory) {
@@ -94,7 +94,7 @@ struct DWriteState {
         if (SUCCEEDED(factory->GetSystemFontCollection(&collection, FALSE)) && collection) {
             UINT32 familyIndex = 0;
             BOOL found = FALSE;
-            collection->FindFamilyName(L"Segoe UI", &familyIndex, &found);
+            collection->FindFamilyName(familyName, &familyIndex, &found);
             IDWriteFontFamily* family = nullptr;
             if (SUCCEEDED(collection->GetFontFamily(found ? familyIndex : 0, &family)) && family) {
                 IDWriteFont* font = nullptr;
@@ -126,9 +126,10 @@ struct DWriteState {
     }
 };
 
-DWriteState& DWrite() {
-    static DWriteState state;
-    return state;
+DWriteState& DWrite(bool serifDisplay) {
+    static DWriteState body(L"Segoe UI");
+    static DWriteState display(L"Georgia");
+    return serifDisplay ? display : body;
 }
 
 // Resolve a codepoint to a glyph index and its horizontal advance in pixels.
@@ -155,11 +156,16 @@ bool LookupGlyph(DWriteState& dw, uint32_t codepoint, float emSize,
 // ------------------------------------------------------------
 // Construction and text metrics
 // ------------------------------------------------------------
-Font::Font(int pixelHeight, float strokeWidth)
-    : m_pixelHeight(pixelHeight > 0 ? pixelHeight : kDefaultFontPixelHeight) {
+Font::Font(int pixelHeight, float strokeWidth, bool serifDisplay)
+    : m_pixelHeight(pixelHeight > 0 ? pixelHeight : kDefaultFontPixelHeight),
+      m_serifDisplay(serifDisplay) {
+    // Small sizes rasterize only a few Latin glyphs; size the atlas per face.
+    const int side = m_pixelHeight <= 22 ? 256 : (m_pixelHeight <= 52 ? 512 : 1024);
+    m_atlasWidth = side;
+    m_atlasHeight = side;
     (void)strokeWidth;
     const float emSize = (float)m_pixelHeight;
-    auto& dw = DWrite();
+    auto& dw = DWrite(m_serifDisplay);
     if (dw.face) {
         m_ascent = (std::max)(1, (int)std::lround(dw.ascentRatio * emSize));
         const float lineRatio = dw.ascentRatio + dw.descentRatio + dw.lineGapRatio;
@@ -175,7 +181,7 @@ Font::~Font() = default;
 
 float Font::Measure(const char* utf8) const {
     if (!utf8 || !*utf8) return 0.0f;
-    auto& dw = DWrite();
+    auto& dw = DWrite(m_serifDisplay);
     const float emSize = (float)m_pixelHeight;
 
     float total = 0.0f;
@@ -203,7 +209,7 @@ float Font::Measure(const char* utf8) const {
 // Rasterization and atlas packing
 // ------------------------------------------------------------
 bool Font::Rasterize(Canvas& canvas, uint32_t codepoint, Glyph& out) {
-    auto& dw = DWrite();
+    auto& dw = DWrite(m_serifDisplay);
     const float emSize = (float)m_pixelHeight;
 
     uint16_t glyphIndex = 0;

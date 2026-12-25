@@ -148,7 +148,8 @@ private:
 class Font {
 public:
     explicit Font(int pixelHeight = kDefaultFontPixelHeight,
-                  float strokeWidth = kDefaultFontStrokeWidth);
+                  float strokeWidth = kDefaultFontStrokeWidth,
+                  bool serifDisplay = false);
     ~Font();
     Font(const Font&) = delete;
     Font& operator=(const Font&) = delete;
@@ -179,6 +180,7 @@ private:
     std::vector<uint8_t> m_atlas;
     int m_atlasWidth = kFontAtlasSize;
     int m_atlasHeight = kFontAtlasSize;
+    bool m_serifDisplay = false;
     int m_penX = kFontAtlasPadding;
     int m_penY = kFontAtlasPadding;
     int m_rowHeight = 0;
