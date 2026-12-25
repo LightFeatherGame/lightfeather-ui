@@ -247,8 +247,11 @@ public:
 
     // --- Interactive (return true when activated/changed this frame) ---
     bool Button(const char* label, Align align = Align::Left);
+    // Animated action-to-keycard row for binding pages.
+    bool KeyBinding(const char* label, const char* binding);
     bool Checkbox(const char* label, bool& value);
-    bool SliderFloat(const char* label, float& value, float minValue, float maxValue);
+    bool SliderFloat(const char* label, float& value, float minValue, float maxValue,
+                     float step = 0.0f, const char* format = nullptr);
     bool SliderInt(const char* label, int& value, int minValue, int maxValue);
     bool MenuItem(const char* label, bool selected = false);
     // Cyclic choice: left/right or accept changes `index` within `count` options.
@@ -292,6 +295,11 @@ public:
     // Disabled widgets are dimmed and never activate or take focus.
     void SetEnabled(bool enabled) { m_enabled = enabled; }
     bool IsEnabled() const { return m_enabled; }
+    // Blocks activation and navigation while leaving widgets fully rendered.
+    // Used to keep the outgoing screen visible during a transition.
+    void SetInputBlocked(bool blocked) { m_inputBlocked = blocked; }
+    bool IsInputBlocked() const { return m_inputBlocked; }
+    void ResetAnimations();
     // Runtime layout overrides.
     void SetItemHeight(float height) { m_theme.itemHeight = height; }
     void SetSpacing(float spacing) { m_theme.spacing = spacing; }
@@ -311,10 +319,23 @@ private:
 
     RectF NextItemRect();
     void AdvanceItem();
+    struct WidgetAnim {
+        float hover = 0.0f;
+        float focus = 0.0f;
+        float press = 0.0f;
+        float flash = 0.0f;
+        float value = 0.0f;
+        bool valueSeeded = false;
+    };
+
+    WidgetAnim& Anim(int index);
+    const WidgetAnim& Anim(int index) const;
+    void StepAnim(int index, bool visible, bool hovered, bool focused, bool mouseDown);
+    RectF AnimatedRect(const RectF& rect, int animIndex) const;
     bool Item(const char* label, RectF& out, bool& hovered, const Color& baseColor,
               Align align = Align::Left);
     bool Activated(int index, bool hovered);
-    void DrawItemBackground(const RectF& rect, bool focused, bool hovered);
+    void DrawItemBackground(const RectF& rect, bool focused, bool hovered, int animIndex = -1);
     void DrawItemLabel(const RectF& rect, const char* label, const Color& color,
                        Align align = Align::Left);
     bool AxisStep(int index, float& delta) const;
@@ -343,7 +364,11 @@ private:
     int m_focus = 0;
     bool m_enabled = true;
     float m_time = 0.0f;
+    float m_lastTime = 0.0f;
+    float m_frameDt = 0.016f;
     float m_indent = 0.0f;
+    bool m_inputBlocked = false;
+    std::vector<WidgetAnim> m_anims;
     bool m_lastHovered = false;
     bool m_lastFocused = false;
     std::vector<ClipRect> m_clips;
