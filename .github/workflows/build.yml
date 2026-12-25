@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: lightfeather-ui
+      - uses: actions/checkout@v4
+        with:
+          repository: LightFeatherGame/lightfeather-input
+          path: lightfeather-input
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - uses: actions/checkout@v4
+        with:
+          repository: LightFeatherGame/lightfeather-renderer
+          path: lightfeather-renderer
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - name: Build self-test
+        shell: bash
+        run: |
+          g++ -std=c++17 -O2 -DUNICODE -D_UNICODE \
+            -Ilightfeather-ui/include -Ilightfeather-input/include -Ilightfeather-renderer/include \
+            lightfeather-ui/tests/ui_test.cpp \
+            lightfeather-ui/src/lightfeather_ui.cpp lightfeather-ui/src/lightfeather_font.cpp \
+            lightfeather-input/src/lightfeather_input.cpp lightfeather-input/src/lightfeather_input_gamepad.cpp \
+            lightfeather-renderer/src/lightfeather_renderer.cpp \
+            -o ui_test.exe -ldinput8 -ldxguid -ld3d11 -ldxgi -ld3dcompiler
+      - name: Run self-test
+        shell: bash
+        run: ./ui_test.exe
